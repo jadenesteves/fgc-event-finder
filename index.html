@@ -1,0 +1,277 @@
+<!--
+    FGC Event Finder - Fighting Game Community Event Discovery Platform
+    
+    A modern web application for discovering FGC tournaments, locals, and events worldwide.
+    Features ultra-fast performance with SQLite caching and real-time Google Sheets integration.
+    
+    Built with: Leaflet.js, Express.js, SQLite, and vanilla JavaScript
+    Repository: https://github.com/[your-username]/FGCmap
+    License: MIT
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FGC Event Finder</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" 
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" 
+          crossorigin=""/>
+    <!-- Leaflet JavaScript -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+            crossorigin=""></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🥊 FGC Event Finder</h1>
+            <p>Find fighting game tournaments and locals near you</p>
+            <div class="cache-status">
+                <span id="cache-indicator">Loading...</span>
+                <button id="refresh-data" title="Refresh event data">🔄</button>
+                <button id="load-sheets-btn" title="Load Google Sheets Data">📊 Load Sheets</button>
+                <span id="geocoding-status" class="geocoding-status"></span>
+                <div id="data-loading-status" class="data-status" style="display: none;"></div>
+            </div>
+        </header>
+
+        <div class="filters-container">
+            <div class="filter-section">
+                <h3>🔍 Search & Filter</h3>
+                
+                <div class="search-bar">
+                    <input type="text" id="search-input" placeholder="Search events, locations, or games...">
+                    <button id="search-btn">Search</button>
+                </div>
+
+                <div class="filter-grid">
+                    <div class="filter-group">
+                        <label class="filter-label">🎮 Games:</label>
+                        <div class="checkbox-group" id="game-filter">
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="street-fighter-6">
+                                <span class="checkmark"></span>
+                                Street Fighter 6
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="tekken-8">
+                                <span class="checkmark"></span>
+                                Tekken 8
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="guilty-gear-strive">
+                                <span class="checkmark"></span>
+                                Guilty Gear Strive
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="mortal-kombat-1">
+                                <span class="checkmark"></span>
+                                Mortal Kombat 1
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="king-of-fighters-xv">
+                                <span class="checkmark"></span>
+                                King of Fighters XV
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="dragon-ball-fighterz">
+                                <span class="checkmark"></span>
+                                Dragon Ball FighterZ
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="filter-group">
+                        <label class="filter-label">🌍 Countries:</label>
+                        <div class="checkbox-group" id="country-filter">
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="US">
+                                <span class="checkmark"></span>
+                                United States
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="CA">
+                                <span class="checkmark"></span>
+                                Canada
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="UK">
+                                <span class="checkmark"></span>
+                                United Kingdom
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="JP">
+                                <span class="checkmark"></span>
+                                Japan
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="AU">
+                                <span class="checkmark"></span>
+                                Australia
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="filter-group">
+                        <label class="filter-label">📅 Frequency:</label>
+                        <div class="checkbox-group" id="frequency-filter">
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="weekly">
+                                <span class="checkmark"></span>
+                                Weekly
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="biweekly">
+                                <span class="checkmark"></span>
+                                Bi-weekly
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="monthly">
+                                <span class="checkmark"></span>
+                                Monthly
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="yearly">
+                                <span class="checkmark"></span>
+                                Yearly
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="irregular">
+                                <span class="checkmark"></span>
+                                Irregular
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="filter-group">
+                        <label class="filter-label">🏷️ Event Type:</label>
+                        <div class="checkbox-group" id="event-type-filter">
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="local">
+                                <span class="checkmark"></span>
+                                Local
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="major">
+                                <span class="checkmark"></span>
+                                Major
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="online">
+                                <span class="checkmark"></span>
+                                Online
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="tournament">
+                                <span class="checkmark"></span>
+                                Tournament
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="filter-group">
+                        <label class="filter-label">📆 Days:</label>
+                        <div class="checkbox-group" id="day-filter">
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="monday">
+                                <span class="checkmark"></span>
+                                Monday
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="tuesday">
+                                <span class="checkmark"></span>
+                                Tuesday
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="wednesday">
+                                <span class="checkmark"></span>
+                                Wednesday
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="thursday">
+                                <span class="checkmark"></span>
+                                Thursday
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="friday">
+                                <span class="checkmark"></span>
+                                Friday
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="saturday">
+                                <span class="checkmark"></span>
+                                Saturday
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="sunday">
+                                <span class="checkmark"></span>
+                                Sunday
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" value="weekend">
+                                <span class="checkmark"></span>
+                                Weekend
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="filter-group">
+                        <label class="filter-label">✅ Options:</label>
+                        <div class="checkbox-group">
+                            <label class="checkbox-item">
+                                <input type="checkbox" id="active-filter" checked>
+                                <span class="checkmark"></span>
+                                Active Events Only
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" id="transport-filter">
+                                <span class="checkmark"></span>
+                                Public Transportation Access
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="filter-actions">
+                    <button id="apply-filters">Apply Filters</button>
+                    <button id="clear-filters">Clear All</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="content-container">
+            <div class="map-container">
+                <div id="map"></div>
+            </div>
+            
+            <div class="events-list">
+                <h3>📅 Events Found: <span id="event-count">0</span></h3>
+                <div id="events-container">
+                    <!-- Events will be populated here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Debug logging
+        console.log('Loading FGC Event Finder with Leaflet...');
+        window.addEventListener('error', function(e) {
+            console.error('Script error:', e.filename, e.lineno, e.message);
+        });
+    </script>
+    
+    <script src="js/data.js"></script>
+    <script src="js/map.js"></script>
+    <script src="js/events.js"></script>
+    <script src="js/filters.js"></script>
+    <script src="js/app.js"></script>
+    
+    <script>
+        console.log('All scripts loaded - ready to initialize Leaflet map');
+    </script>
+</body>
+</html>
